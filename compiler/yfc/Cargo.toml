@@ -1,0 +1,8 @@
+[package]
+name = "yfc"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+yf_syntax = { path = "../yf_syntax" }
+yf_parser = { path = "../yf_parser" }

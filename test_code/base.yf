@@ -1,0 +1,9 @@
+id: a -> a
+id x = x
+add: num -> num
+add x y = x + y
+add x y
+add 1 x
+add 1 2
+let id_ = \x -> x
+map x y = x y

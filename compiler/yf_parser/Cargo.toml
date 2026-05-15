@@ -1,0 +1,8 @@
+[package]
+name = "yf_parser"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+parsec = { path = "../parsec" }
+yf_syntax = { path = "../yf_syntax" }

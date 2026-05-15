@@ -3,7 +3,7 @@ use std::result::Result;
 
 ///  ParseError use ``` str: &'a str```  try to guess corret form
 #[derive(Debug)]
-pub struct ParseError {
+pub struct ParseError<'a> {
     pub str: &'a str,
     pub error: String,
 }

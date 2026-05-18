@@ -1,3 +1,5 @@
+pub mod token;
+
 /// GADT-ish statment enum
 #[derive(Debug, PartialEq, Eq)]
 pub enum Stmt {

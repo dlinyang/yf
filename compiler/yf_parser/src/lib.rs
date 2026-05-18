@@ -2,30 +2,17 @@ use std::{collections::HashMap, fmt::Debug};
 use parsec::*;
 use yf_syntax::*;
 
-/// identifier parser
-///
-/// [a-z|A-Z]([a-z|A-Z|0-9|_])*
-pub fn ident_<'a>(input: &'a str) -> ParseResult<'a, String> {
-    let (head, rest) = alphabetic_(input)?;
-    let (tail, ident_rest) = many0(or(alphanum_, char_('_'))).parse(rest)?;
-
-    let ident: String = std::iter::once(head).chain(tail).collect();
-
-    if let Some(word) = reserved(&ident) {
-        Err(ParseError { str: input, error: format!("unexpected identifier {}", word) })
-    } else {
-        Ok((ident, ident_rest))
-    }
-}
+pub mod lexer;
+use lexer::*;
 
 /// variant parser
-pub fn var_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
+pub fn var_<'a>(input: &'a str) -> ParseResult<&'a str, Expr> {
     let (id, id_rest) = ident_(input)?;
     Ok((Expr::Var(id), id_rest))
 }
 
 /// pub fn lit_integer();
-pub fn lit_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
+pub fn lit_<'a>(input: &'a str) -> ParseResult<&'a str, Expr> {
     let (head, rest) = num_(input)?;
     let (tail, lit_rest) = many0(num_).parse(rest)?;
 
@@ -34,12 +21,12 @@ pub fn lit_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
     Ok((Expr::Lit(literal), lit_rest))
 }
 
-pub fn ws<'a>(input: &'a str) -> ParseResult<'a, u32> {
+pub fn ws<'a>(input: &'a str) -> ParseResult<&'a str, u32> {
     many0(char_(' ')).parse(input).map(|(ws_vec, rest)| (ws_vec.len() as u32, rest))
 }
 
 #[inline]
-pub fn atom_term<'a>(input: &'a str) -> ParseResult<'a, Expr> {
+pub fn atom_term<'a>(input: &'a str) -> ParseResult<&'a str, Expr> {
     or(var_, lit_).parse(input)
 }
 
@@ -48,7 +35,7 @@ pub fn reserved_ops() -> Vec<Op> {
     Op::new("*".to_string(), 1), Op::new("/".to_string(), 0)]
 }
 
-pub fn bracket<'a, T>(l: char, r: char, inner: impl ParsecT<'a, T> ) -> impl ParsecT<'a, T> {
+pub fn bracket<'a, T>(l: char, r: char, inner: impl ParsecT<&'a str, T> ) -> impl ParsecT<&'a str, T> {
     move |input: _|{
         inner
             .preceded(char_(r))
@@ -71,7 +58,7 @@ pub fn bracket<'a, T>(l: char, r: char, inner: impl ParsecT<'a, T> ) -> impl Par
 /// ```
 /// lambda_params ::= var lambda_params | var
 /// ```
-pub fn lambda_params_<'a>(input: &'a str) -> ParseResult<'a, Vec<Expr>> {
+pub fn lambda_params_<'a>(input: &'a str) -> ParseResult<&'a str, Vec<Expr>> {
     let (term, mut rest) = var_(input)?;
     rest = rest.trim_start();
     let mut result = Vec::new();
@@ -87,7 +74,7 @@ pub fn lambda_params_<'a>(input: &'a str) -> ParseResult<'a, Vec<Expr>> {
 /// ```
 ///  lambda ::= \ lambda_params -> expr
 /// ```
-pub fn lambda_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
+pub fn lambda_<'a>(input: &'a str) -> ParseResult<&'a str, Expr> {
     let (_, mut lambda_rest) = char_('\\').parse(input)?;
     lambda_rest = lambda_rest.trim_start();
     let (params, mut params_rest) = lambda_params_(lambda_rest)?;
@@ -101,20 +88,20 @@ pub fn lambda_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
             param_names.push(name);
         }
         else {
-            return Err(ParseError { str: lambda_rest, error: format!("lambda expression parameter must be variant {:?}", param) });
+            return Err(ParseError { line: 0, col: 0, error: format!("lambda expression parameter must be variant {:?}", param) });
         }
     }
     Ok((Expr::Lambda(param_names, Box::new(ops_expr)), rest))
 }
 
-pub fn ops_expr_<'a>(ops: Vec<Op>) -> impl ParsecT<'a, Expr> {
+pub fn ops_expr_<'a>(ops: Vec<Op>) -> impl ParsecT<&'a str, Expr> {
     move |input: &'a str| {
         let own_ops = ops.clone();
         fn inner_expr<'a>(
             input: &'a str,
             ops: &Vec<Op>,
             min_prec: u32,
-        ) -> ParseResult<'a, Expr> {
+        ) -> ParseResult<&'a str, Expr> {
             let (mut left_expr, mut rest) = or(
                 bracket('(', ')', expr_),
                 atom_term
@@ -160,7 +147,7 @@ pub fn ops_expr_<'a>(ops: Vec<Op>) -> impl ParsecT<'a, Expr> {
 /// ```
 ///  params ::= param params | param
 /// ```
-pub fn params_<'a>(input: &'a str) -> ParseResult<'a, Vec<Expr>> {
+pub fn params_<'a>(input: &'a str) -> ParseResult<&'a str, Vec<Expr>> {
     // param :: = ( expr ) | lit | var
     let (term, mut rest) = or(
         bracket('(', ')', expr_),
@@ -178,7 +165,7 @@ pub fn params_<'a>(input: &'a str) -> ParseResult<'a, Vec<Expr>> {
 }
 
 // apply ::= var params
-pub fn apply_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
+pub fn apply_<'a>(input: &'a str) -> ParseResult<&'a str, Expr> {
     // function name
     let (var, mut var_rest) = var_(input)?;
     var_rest = var_rest.trim_start();
@@ -187,7 +174,7 @@ pub fn apply_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
     Ok((Expr::Apply(Box::new(var), params),rest))
 }
 
-pub fn expr_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
+pub fn expr_<'a>(input: &'a str) -> ParseResult<&'a str, Expr> {
     // try lambda
     lambda_(input)
         //try apply
@@ -202,10 +189,10 @@ pub fn expr_<'a>(input: &'a str) -> ParseResult<'a, Expr> {
 /// ```
 /// let_stmt ::= let var = expr
 /// ```
-pub fn let_bind_<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
+pub fn let_bind_<'a>(input: &'a str) -> ParseResult<&'a str, Stmt> {
     let (_,let_after) = string_("let").parse(input)?;
     let (ws,let_ws_after) = ws(let_after)?;
-    if ws == 0 { return  Err(ParseError { str: input, error: format!("___^\n{}\n", "let must follow by whitespace") });}
+    if ws == 0 { return  Err(ParseError { line: 0, col: 0, error: format!("___^\n{}\n", "let must follow by whitespace") });}
     let (name,mut name_after) = var_(let_ws_after)?;
     name_after = name_after.trim_start();
     let (_,mut assign_after) = char_('=').parse(name_after)?;
@@ -214,12 +201,12 @@ pub fn let_bind_<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
     Ok((Stmt::Let(name,ops_expr),rest))
 }
 
-pub fn expr_stmt_<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
+pub fn expr_stmt_<'a>(input: &'a str) -> ParseResult<&'a str, Stmt> {
     let (val, rest) = expr_(input)?;
     Ok((Stmt::Expr(val), rest))
 }
 
-pub fn type_name<'a>(input: &'a str) -> ParseResult<'a, String> {
+pub fn type_name<'a>(input: &'a str) -> ParseResult<&'a str, String> {
     let (head, head_rest) = alphabetic_(input)?;
     let (tail, tail_rest) =  many0(alphabetic_).parse(head_rest)?;
     let mut result = String::new();
@@ -230,7 +217,7 @@ pub fn type_name<'a>(input: &'a str) -> ParseResult<'a, String> {
     Ok((result, tail_rest))
 }
 
-pub fn arrow_<'a>(input: &'a str) -> ParseResult<'a, TypeKind> {
+pub fn arrow_<'a>(input: &'a str) -> ParseResult<&'a str, TypeKind> {
     // T => (t -> t) | t -> T | t
     // (t -> t)
     let (ty, mut ty_rest) = or(
@@ -255,7 +242,7 @@ pub fn arrow_<'a>(input: &'a str) -> ParseResult<'a, TypeKind> {
     }
 }
 
-pub fn type_decl<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
+pub fn type_decl<'a>(input: &'a str) -> ParseResult<&'a str, Stmt> {
     let (id, mut id_rest) = ident_(input)?;
     id_rest = id_rest.trim_start();
     let (_, mut ty_def_rest) = char_(':').parse(id_rest)?;
@@ -264,7 +251,7 @@ pub fn type_decl<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
     Ok((Stmt::TypeDecl(id, ty), ty_rest))
 }
 
-pub fn fn_decl_parser<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
+pub fn fn_decl_parser<'a>(input: &'a str) -> ParseResult<&'a str, Stmt> {
     let (id, id_rest) = ident_(input)?;
     let id_rest = id_rest.trim_start();
     let (vars, var_rest) = many0(expr_.terminated(ws)).parse(id_rest)?;
@@ -276,7 +263,7 @@ pub fn fn_decl_parser<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
 }
 
 // parser
-pub fn parser<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
+pub fn parser<'a>(input: &'a str) -> ParseResult<&'a str, Stmt> {
     choice!(
         fn_decl_parser,
         type_decl,
@@ -285,7 +272,7 @@ pub fn parser<'a>(input: &'a str) -> ParseResult<'a, Stmt> {
     ).parse(input)
 }
 
-pub fn test_parser<'a, T, E>(f: impl ParsecT<'a, T, E>, input: &'a str)
+pub fn test_parser<'a, T, E>(f: impl ParsecT<&'a str, T, E>, input: &'a str)
 where
     T: Debug,
     E: Debug

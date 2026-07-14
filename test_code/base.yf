@@ -1,9 +1,50 @@
+; this is a comment
+; moduel import
+; import mod::xxx:yyy::zzz
+a = 1
+b = 1.24
+c = "test"
+
 id: a -> a
 id x = x
-add: num -> num
+
+; _$_: num -> num -> num
+; _+_ = _build_in_
+; _*_: num -> num -> num
+; _*_ = _build_in_
+; infixl + 5
+; infixl * 6
+
+add: num -> num -> num
 add x y = x + y
-add x y
-add 1 x
-add 1 2
+
+map: (a -> b) -> a -> b
+
+addplus: num -> num -> num -> num
+addplus x y z = x + x * y
+plusadd: num -> num -> num -> num
+plusadd: x y z = x * y + z
+
+xdivxy x y z = x / y / z
+
 let id_ = \x -> x
-map x y = x y
+
+app f x = f x
+
+;data E = E { a: Num } | Y { a: str } | Z
+
+;interface num a where
+;    (+): a -> a -> a
+;    (-): a -> a -> a
+;    (*): a -> a -> a
+;    (/): a -> a -> a
+;end
+
+;data Grp a where
+;    id: a * 1 == a
+;    reverse: a * (reverse a) == 1
+;    assoc: (a + b) + c == a + (b + c)
+;end
+;data Abel a: Grp a where
+;    comm: a + b == b + a
+;end

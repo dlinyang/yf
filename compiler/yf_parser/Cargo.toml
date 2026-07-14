@@ -4,5 +4,5 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-parsec = { path = "../parsec" }
+tinyparsec = { git = "https://github.com/dlinyang/tinyparsec.git" }
 yf_syntax = { path = "../yf_syntax" }

@@ -1,44 +1,34 @@
-use yf_parser::*;
-use yf_syntax::{Expr, Stmt};
+use yf_parser::parser;
+// use yf_syntax::*;
 use std::{env, process::exit};
 use std::io::Write;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-
-    for arg in args {
+    let mut iter = args.iter();
+    iter.next();
+    if let Some(arg) = iter.next(){
         println!("{}", arg);
         match arg.as_str() {
             "repl" => repl(),
-            "try_test" => try_test(),
+            "compile" => {
+                if let Some(path) = iter.next() {
+                    compile(path);
+                }
+                else {
+                    println!("[error]: no file input");
+                }
+            },
             _ => {}
         }
     }
 }
 
-fn try_test() {
-    let source = include_str!("../../../test_code/base.yf");
-    let mut context = Vec::new();
-    for line in source.lines().into_iter() {
-        println!("{}",line);
-        let ast_ret = parser(line);
-        println!("{:?}",ast_ret);
-        match ast_ret {
-            Ok((stmt, rest))=> {
-                if rest.trim().len() == 0 {
-                    context.push(stmt);
-                }
-            },
-            Err(_) => todo!(),
-        }
-    }
-
-    println!("{:?}", context);
+fn compile(file_path: &String) {
+    let source = std::fs::read_to_string(file_path).unwrap();
+    let ret = parser(source);
+    // println!("{:?}", ret);
 }
-
-// fn test_excute(context: &Vec<Stmt>) {
-//     let excu = context.iter().filter(|x| x == Stmt::Expr(_)).collect();
-// }
 
 fn excute_repl_cmd(input: &str) -> bool {
     let mut chars = input.chars();
@@ -60,13 +50,13 @@ fn excute_repl_cmd(input: &str) -> bool {
 
 fn repl() {
     let mut input = String::new();
-    let mut symtb = SymbolTable::default();
+    // let mut symtb = SymbolTable::default();
 
     while excute_repl_cmd(input.as_str().trim()) {
 
         // test_parser
         if !input.is_empty() {
-            eprintln!("{:?}",parser(input.as_str()));
+            // eprintln!("{:?}",parser(input.as_str()));
             // match parser(input.as_str()) {
             //     Ok((stmt, rest)) => {
             //         if rest.trim().is_empty() {

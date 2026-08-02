@@ -1,10 +1,11 @@
-use crate::base::*;
-use crate::lexer::*;
+use std::cell::RefCell;
+use super::base::*;
+use super::lexer::*;
 use tinyparsec::choice;
 use tinyparsec::parsec::*;
 use tinyparsec::text::*;
-use yf_syntax::base::*;
-use yf_syntax::expr::*;
+use crate::syntax::base::*;
+use crate::syntax::expr::*;
 
 pub fn parse_expr(src: Text) -> ParseResult<Text, Expr> {
     choice!(
@@ -41,19 +42,18 @@ fn parse_var_expr(src: Text) -> ParseResult<Text, Expr> {
     parse_var(src).map(|(var, rest)| (Expr::Var(var), rest))
 }
 
-fn parse_m_expr(src: Text) -> ParseResult<Text, Expr> {
-    // TODO: OPS should be mutable thread locall record
-    static OPS: std::sync::LazyLock<Vec<Op>> = std::sync::LazyLock::new(|| reserved_ops());
-    parse_m_expr_help(src, OPS.as_slice(), 0)
+thread_local! {
+    static OPS: RefCell<Vec<Op>> = RefCell::new(Vec::new());
 }
 
-pub fn reserved_ops() -> Vec<Op> {
-    vec![
-        Op::new("+", 4, Assoc::Left),
-        Op::new("-", 4, Assoc::Left),
-        Op::new("*", 5, Assoc::Left),
-        Op::new("/", 5, Assoc::Left),
-    ]
+fn parse_m_expr(src: Text) -> ParseResult<Text, Expr> {
+    OPS.with(|ops| {
+        parse_m_expr_help(src, ops.borrow().as_slice(), 0)
+    })
+}
+
+pub fn push_op(op: Op) {
+    OPS.with_borrow_mut(|ops|{ops.push(op);});
 }
 
 fn parse_apply_call_lambda(src: Text) -> ParseResult<Text, ApplyCall> {
@@ -68,9 +68,9 @@ fn parse_apply_call_symbol(src: Text) -> ParseResult<Text, ApplyCall> {
     valid_symbol(src).map(|(x, rest)| (ApplyCall::FnName(Var::new(x.inner)),rest))
 }
 
-fn parse_m_expr_help<'a>(
+fn parse_m_expr_help<'a, 'b>(
     src: Text<'a>,
-    ops: &'a [Op],
+    ops: &'b [Op],
     min_prec: u32,
 ) -> ParseResult<Text<'a>, Expr> {
     let (mut left_expr, mut rest) = choice!(parse_var_expr, parse_lit_expr).parse(src)?;
@@ -79,7 +79,7 @@ fn parse_m_expr_help<'a>(
         let mut match_opt = None;
 
         for op in ops {
-            if let Ok((_, op_rest)) = lexeme(ws, str_pc(&op.symbol.as_ref())).parse(rest) {
+            if let Ok((_, op_rest)) = lexeme(ws, str_pc(op.symbol.as_str())).parse(rest) {
                 if op.precedence >= min_prec {
                     rest = op_rest;
                     match_opt = Some(op);
@@ -88,7 +88,6 @@ fn parse_m_expr_help<'a>(
                 }
             }
         }
-
 
         match match_opt {
             Some(op) => {

@@ -1,6 +1,6 @@
 use tinyparsec::parsec::*;
 use tinyparsec::text::*;
-use yf_syntax::base::*;
+use crate::syntax::base::*;
 
 /// identifier parser
 ///
@@ -16,9 +16,34 @@ pub fn ident(src: Text) -> ParseResult<Text, Token<String>> {
     Ok((Token::new(ident, src.text_pos), rest))
 }
 
+pub fn define_symbol(src: Text) -> ParseResult<Text, Token<String>> {
+    many(char_fn_pc(|ch| valid_symbol_char(ch)))
+        .preceded(char_pc('_'))
+        .terminated(char_pc('_'))
+        .parse(src)
+        .map(|(s, rest)| (Token::new(s.iter().map(|x| x.inner).collect(), src.text_pos), rest))
+}
+
+pub fn type_name_ident(src: Text) -> ParseResult<Text, Token<String>> {
+    let (head, rest) = char_fn_pc(|x| x.is_alphabetic() && x.is_uppercase()).parse(src)?;
+    let (tail, rest) = many0(alphanum.or(char_pc('_'))).parse(rest)?;
+    let type_ident = std::iter::once(head).chain(tail).map(|x| x.inner).collect();
+    Ok((Token::new(type_ident, src.text_pos), rest))
+}
+
+pub fn type_var_ident(src: Text) -> ParseResult<Text, Token<String>> {
+    let (head, rest) = char_fn_pc(|x| x.is_alphabetic() && x.is_lowercase()).parse(src)?;
+    let (tail, rest) = many0(num).parse(rest)?;
+    let type_ident = std::iter::once(head).chain(tail).map(|x| x.inner).collect();
+    Ok((Token::new(type_ident, src.text_pos), rest))
+}
+
 // TODO: need more valid symbol char
 fn valid_symbol_char(ch: char) -> bool {
-   ch == '+' || ch == '-' || ch == '*' || ch == '/'
+    match ch {
+        '+' | '-' | '*' | '/' | '$' => true,
+        _ => false
+    }
 }
 
 pub fn valid_symbol(src: Text) -> ParseResult<Text, Token<String>> {

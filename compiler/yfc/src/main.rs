@@ -1,4 +1,6 @@
-use yf_parser::parser;
+use yf::parser::parser;
+use yf::syntax::stmt::{self, TypeDecl};
+use yf::core::infer::{self, CoreTyKind};
 // use yf_syntax::*;
 use std::{env, process::exit};
 use std::io::Write;
@@ -8,12 +10,12 @@ fn main() {
     let mut iter = args.iter();
     iter.next();
     if let Some(arg) = iter.next(){
-        println!("{}", arg);
+        // println!("{}", arg);
         match arg.as_str() {
             "repl" => repl(),
             "compile" => {
                 if let Some(path) = iter.next() {
-                    compile(path);
+                    compile(path).unwrap();
                 }
                 else {
                     println!("[error]: no file input");
@@ -24,10 +26,16 @@ fn main() {
     }
 }
 
-fn compile(file_path: &String) {
+fn compile(file_path: &String) -> Result<(), String> {
     let source = std::fs::read_to_string(file_path).unwrap();
-    let ret = parser(source);
-    // println!("{:?}", ret);
+    eprintln!("test");
+    let pgm = parser(source).map_err(|err| {
+        err.errors.join("\n")
+    })?;
+    eprintln!("test");
+    // try type check and inference
+    let type_decl = yf::core::infer::infer(&pgm)?;
+    Ok(())
 }
 
 fn excute_repl_cmd(input: &str) -> bool {

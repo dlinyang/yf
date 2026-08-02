@@ -3,9 +3,9 @@ use tinyparsec::parsec::*;
 use tinyparsec::text::*;
 // use yf_syntax::stmt::*;
 // use yf_syntax::expr::*;
-use yf_syntax::base::*;
+use crate::syntax::base::*;
 
-use crate::lexer::*;
+use super::lexer::*;
 
 /// parse variant
 pub fn parse_var(src: Text) -> ParseResult<Text, Var> {
@@ -49,14 +49,18 @@ fn parse_tuple_term_lit(src: Text) -> ParseResult<Text, TupleTerm> {
 }
 
 fn type_name(src: Text) -> ParseResult<Text, TypeKind> {
-    lexeme(ws,ident).parse(src).map(|(name, rest)| (TypeKind::Ty(name.inner),rest))
+    lexeme(ws, type_name_ident).parse(src).map(|(name, rest)| (TypeKind::Ty(name.inner),rest))
+}
+
+fn type_var(src: Text) -> ParseResult<Text, TypeKind> {
+    lexeme(ws, type_var_ident).parse(src).map(|(ident, rest)| (TypeKind::Var(ident.inner),rest))
 }
 
 pub fn parse_type(src: Text) -> ParseResult<Text, TypeKind> {
     // T => (t -> t) | t -> T | t
     // (t -> t)
     // t -> T | t
-    let (ty, rest) = paren(parse_type).or(type_name).parse(src)?;
+    let (ty, rest) = paren(parse_type).or(type_name.or(type_var)).parse(src)?;
     let (arrow_opt, rest) = lexeme(ws, str_pc("->")).optional(rest);
     if let Some(_) = arrow_opt {
         let (ty_t, rest) = parse_type(rest)?;

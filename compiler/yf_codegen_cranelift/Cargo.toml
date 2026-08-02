@@ -5,4 +5,3 @@ edition = "2024"
 
 [dependencies]
 cranelift = "0.133.1"
-yf_parser = { path="../yf_parser"}

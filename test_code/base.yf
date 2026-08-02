@@ -1,6 +1,7 @@
-; this is a comment
-; moduel import
-; import mod::xxx:yyy::zzz
+// this is a comment
+// module is base on path
+// import mod::xxx:yyy::zzz
+
 a = 1
 b = 1.24
 c = "test"
@@ -8,22 +9,24 @@ c = "test"
 id: a -> a
 id x = x
 
-; _$_: num -> num -> num
-; _+_ = _build_in_
-; _*_: num -> num -> num
-; _*_ = _build_in_
-; infixl + 5
-; infixl * 6
+_+_: Num -> Num -> Num
+_-_: Num -> Num -> Num
+_*_: Num -> Num -> Num
+_/_: Num -> Num -> Num
+infixl _+_ 5
+infixl _-_ 5
+infixl _*_ 6
+infixr _/_ 6
 
-add: num -> num -> num
+add: Num -> Num -> Num
 add x y = x + y
 
 map: (a -> b) -> a -> b
 
-addplus: num -> num -> num -> num
+addplus: Num -> Num -> Num -> Num
 addplus x y z = x + x * y
-plusadd: num -> num -> num -> num
-plusadd: x y z = x * y + z
+plusadd: Num -> Num -> Num -> Num
+plusadd x y z = x * y + z
 
 xdivxy x y z = x / y / z
 
@@ -31,20 +34,18 @@ let id_ = \x -> x
 
 app f x = f x
 
-;data E = E { a: Num } | Y { a: str } | Z
+// data E = E { a: Num } | Y { a: Str } | Z
 
-;interface num a where
-;    (+): a -> a -> a
-;    (-): a -> a -> a
-;    (*): a -> a -> a
-;    (/): a -> a -> a
-;end
+// data Num a where
+//     (+): a -> a -> a
+//     (-): a -> a -> a
+//     (*): a -> a -> a
+//     (/): a -> a -> a
 
-;data Grp a where
-;    id: a * 1 == a
-;    reverse: a * (reverse a) == 1
-;    assoc: (a + b) + c == a + (b + c)
-;end
-;data Abel a: Grp a where
-;    comm: a + b == b + a
-;end
+// data Grp a where
+//     id: a * 1 == a
+//     reverse: a * (reverse a) == 1
+//     assoc: (a + b) + c == a + (b + c)
+
+// data Abel a: Grp a where
+//     comm: a + b == b + a
